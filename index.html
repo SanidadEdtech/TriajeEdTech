@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TriajeEdTech - Simulador Cyberpunk</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Share+Tech+Mono&display=swap"
+        rel="stylesheet">
+
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Excel Export -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --primary-cyan: #00f0ff;
+            --primary-magenta: #ff00ff;
+            --primary-lime: #39ff14;
+            --accent-purple: #9d00ff;
+            --accent-yellow: #ffff00;
+            --text-color: #ffffff;
+            --grid-color: rgba(0, 240, 255, 0.1);
+
+            --triage-red: #ff2a2a;
+            --triage-yellow: #ffd700;
+            --triage-green: #39ff14;
+            --triage-black: #2a2a2a;
+
+            --font-title: 'Orbitron', sans-serif;
+            --font-mono: 'Share Tech Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-mono);
+            overflow-x: hidden;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Background Effects */
+        .cyber-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(var(--grid-color) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+            background-size: 30px 30px;
+            z-index: -2;
+            perspective: 500px;
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.1) 50%, rgba(0, 0, 0, 0.1));
+            background-size: 100% 4px;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Typography & Utilities */
+        h1,
+        h2,
+        h3,
+        h4 {
+            font-family: var(--font-title);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px var(--primary-cyan);
+        }
+
+        .text-cyan {
+            color: var(--primary-cyan);
+        }
+
+        .text-magenta {
+            color: var(--primary-magenta);
+        }
+
+        .text-lime {
+            color: var(--primary-lime);
+        }
+
+        .text-glow {
+            text-shadow: 0 0 5px currentColor;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Container */
+        .app-container {
+            flex: 1;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        /* Screens */
+        .screen {
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Start Screen */
+        .start-header {
+            text-align: center;
+            margin-bottom: 40px;
+            border: 2px solid var(--primary-cyan);
+            padding: 20px;
+            box-shadow: 0 0 20px var(--primary-cyan), inset 0 0 20px rgba(0, 240, 255, 0.2);
+            background: rgba(0, 0, 0, 0.8);
+            position: relative;
+        }
+
+        .start-header::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            background: linear-gradient(45deg, var(--primary-magenta), transparent, var(--services-cyan));
+            z-index: -1;
+            opacity: 0.5;
+        }
+
+        .input-group {
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        input[type="text"] {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--primary-magenta);
+            color: var(--primary-magenta);
+            font-family: var(--font-title);
+            font-size: 1.2rem;
+            padding: 10px 20px;
+            width: 100%;
+            max-width: 300px;
+            text-align: center;
+            box-shadow: 0 0 10px rgba(255, 0, 255, 0.3);
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        input[type="text"]:focus {
+            box-shadow: 0 0 20px var(--primary-magenta);
+            border-color: #fff;
+        }
+
+        .method-selector {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .btn-cyber {
+            background: transparent;
+            border: 2px solid var(--primary-cyan);
+            color: var(--primary-cyan);
+            padding: 15px;
+            font-family: var(--font-title);
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+            text-transform: uppercase;
+        }
+
+        .btn-cyber:hover {
+            background: var(--primary-cyan);
+            color: #000;
+            box-shadow: 0 0 20px var(--primary-cyan);
+            transform: scale(1.05);
+        }
+
+        .btn-cyber.magenta {
+            border-color: var(--primary-magenta);
+            color: var(--primary-magenta);
+        }
+
+        .btn-cyber.magenta:hover {
+            background: var(--primary-magenta);
+            color: #000;
+            box-shadow: 0 0 20px var(--primary-magenta);
+        }
+
+        .btn-cyber.lime {
+            border-color: var(--primary-lime);
+            color: var(--primary-lime);
+        }
+
+        .btn-cyber.lime:hover {
+            background: var(--primary-lime);
+            color: #000;
+            box-shadow: 0 0 20px var(--primary-lime);
+        }
+
+        /* HUD */
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid var(--grid-color);
+            padding: 10px;
+            margin-bottom: 20px;
+        }
+
+        .lives {
+            display: flex;
+            gap: 5px;
+        }
+
+        .heart {
+            color: var(--primary-magenta);
+            filter: drop-shadow(0 0 5px var(--primary-magenta));
+            transition: transform 0.2s;
+        }
+
+        .heart.lost {
+            color: #333;
+            filter: none;
+            transform: scale(0.8);
+        }
+
+        .heart.beating {
+            animation: heartbeat 1s infinite;
+        }
+
+        @keyframes heartbeat {
+            0% {
+                transform: scale(1);
+            }
+
+            15% {
+                transform: scale(1.3);
+            }
+
+            30% {
+                transform: scale(1);
+            }
+
+            45% {
+                transform: scale(1.15);
+            }
+
+            60% {
+                transform: scale(1);
+            }
+        }
+
+        .timer-bar-container {
+            width: 100%;
+            height: 4px;
+            background: #333;
+            margin-bottom: 15px;
+            position: relative;
+        }
+
+        .timer-bar {
+            height: 100%;
+            background: var(--accent-yellow);
+            width: 100%;
+            box-shadow: 0 0 10px var(--accent-yellow);
+            transition: width 1s linear, background 0.3s;
+        }
+
+        .timer-bar.critical {
+            background: var(--triage-red);
+            box-shadow: 0 0 10px var(--triage-red);
+            animation: flash 0.5s infinite;
+        }
+
+        @keyframes flash {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        /* Game Case Card */
+        .case-card {
+            background: rgba(10, 10, 15, 0.9);
+            border: 1px solid var(--primary-cyan);
+            border-radius: 4px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.1);
+            position: relative;
+        }
+
+        .case-card::before {
+            content: "PATIENT_DATA //";
+            position: absolute;
+            top: -10px;
+            left: 10px;
+            background: var(--bg-color);
+            padding: 0 5px;
+            color: var(--primary-cyan);
+            font-size: 0.8rem;
+        }
+
+        .case-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+        }
+
+        .patient-icon {
+            width: 64px;
+            height: 64px;
+            border: 2px solid var(--primary-cyan);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 240, 255, 0.1);
+        }
+
+        .vital-signs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .vital {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 8px;
+            border-left: 3px solid var(--primary-lime);
+        }
+
+        .vital-label {
+            font-size: 0.7rem;
+            color: #888;
+            text-transform: uppercase;
+            display: block;
+        }
+
+        .vital-value {
+            font-size: 1.1rem;
+            color: #fff;
+        }
+
+        .triage-actions {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .btn-triage {
+            padding: 20px;
+            font-family: var(--font-title);
+            font-size: 1.1rem;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.1s, filter 0.2s;
+            text-transform: uppercase;
+            font-weight: bold;
+            color: #000;
+            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+        }
+
+        .btn-triage:hover {
+            transform: scale(1.02);
+            filter: brightness(1.2);
+        }
+
+        .btn-triage:active {
+            transform: scale(0.98);
+        }
+
+        .btn-green {
+            background: var(--triage-green);
+            box-shadow: 0 0 10px var(--triage-green);
+        }
+
+        .btn-yellow {
+            background: var(--triage-yellow);
+            box-shadow: 0 0 10px var(--triage-yellow);
+        }
+
+        .btn-red {
+            background: var(--triage-red);
+            box-shadow: 0 0 10px var(--triage-red);
+        }
+
+        .btn-black {
+            background: #555;
+            color: #fff;
+            border: 1px solid #aaa;
+            box-shadow: 0 0 10px #555;
+        }
+
+        /* Feedback Panel */
+        .feedback-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            backdrop-filter: blur(5px);
+        }
+
+        .feedback-panel {
+            width: 90%;
+            max-width: 600px;
+            background: rgba(10, 10, 15, 0.95);
+            border: 2px solid;
+            padding: 25px;
+            position: relative;
+            animation: slideIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+        }
+
+        .feedback-correct {
+            border-color: var(--triage-green);
+            box-shadow: 0 0 20px var(--triage-green);
+        }
+
+        .feedback-incorrect {
+            border-color: var(--triage-red);
+            box-shadow: 0 0 20px var(--triage-red);
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .feedback-title {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #fff;
+            padding-bottom: 10px;
+        }
+
+        .feedback-content {
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        .correct-tag {
+            color: var(--triage-green);
+            font-weight: bold;
+        }
+
+        .incorrect-tag {
+            color: var(--triage-red);
+            font-weight: bold;
+        }
+
+        .btn-next {
+            background: var(--primary-cyan);
+            color: #000;
+            border: none;
+            padding: 10px 30px;
+            font-family: var(--font-title);
+            cursor: pointer;
+            float: right;
+            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+        }
+
+        .btn-next:hover {
+            background: #fff;
+        }
+
+        /* Game Over / Results */
+        .results-card {
+            background: rgba(10, 10, 15, 0.9);
+            border: 2px solid var(--accent-purple);
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 0 30px var(--accent-purple);
+        }
+
+        .final-score {
+            font-size: 3rem;
+            color: var(--primary-magenta);
+            text-shadow: 0 0 20px var(--primary-magenta);
+            margin: 20px 0;
+            font-family: var(--font-title);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin: 20px 0;
+            text-align: left;
+        }
+
+        .stat-item {
+            border-bottom: 1px solid #333;
+            padding: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 15px;
+            margin-top: auto;
+            border-top: 1px solid #333;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 10;
+        }
+
+        footer a {
+            color: var(--primary-cyan);
+            text-decoration: none;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            transition: color 0.3s;
+        }
+
+        footer a:hover {
+            color: var(--primary-magenta);
+            text-shadow: 0 0 10px var(--primary-magenta);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="cyber-grid"></div>
+    <div class="scanlines"></div>
+
+    <!-- Start Screen -->
+    <div id="screen-start" class="app-container screen">
+        <div class="start-header">
+            <h1 style="font-size: 3rem; margin: 0; color: #fff; text-shadow: 4px 4px 0px var(--primary-magenta);">
+                TRIAJE<span class="text-cyan">EDTECH</span></h1>
+            <p style="color: #aaa; margin-top: 10px;">Gamificación para conciencia situacional en IMV</p>
+        </div>
+
+        <div class="input-group">
+            <label for="username"
+                style="display: block; margin-bottom: 10px; color: var(--primary-cyan);">IDENTIFICACIÓN DEL
+                OPERADOR</label>
+            <input type="text" id="username" placeholder="INGRESE NOMBRE" autocomplete="off">
+        </div>
+
+        <div style="text-align: center;">
+            <p style="color: #fff; letter-spacing: 2px;">SELECCIONE PROTOCOLO</p>
+            <div class="method-selector">
+                <button class="btn-cyber" onclick="app.startGame('START')">START</button>
+                <button class="btn-cyber magenta" onclick="app.startGame('SHORT')">SHORT</button>
+                <button class="btn-cyber lime" onclick="app.startGame('SIEVE')">SIEVE</button>
+            </div>
+            <!-- Practice Mode -->
+            <div style="margin-top: 30px;">
+                <button class="btn-cyber" style="border-color: #555; color: #888; font-size: 0.9rem; padding: 10px;"
+                    onclick="app.startGame('PRACTICE')">MODO PRÁCTICA (ALEATORIO)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="screen-game" class="app-container screen hidden">
+        <div class="hud">
+            <div>
+                <span class="text-cyan" id="hud-mode">START</span>
+                <div style="font-size: 0.8rem; color: #888;">PROTOCOLO</div>
+            </div>
+            <div style="text-align: center;">
+                <div style="font-size: 1.5rem; font-family: var(--font-title);" id="hud-case-counter">CASO 1/10</div>
+                <div class="lives" id="lives-container">
+                    <i data-lucide="heart" class="heart beating"></i>
+                    <i data-lucide="heart" class="heart beating"></i>
+                    <i data-lucide="heart" class="heart beating"></i>
+                </div>
+            </div>
+            <div style="text-align: right;">
+                <div style="font-size: 1.5rem; color: var(--accent-yellow);" id="hud-score">0000</div>
+                <div style="font-size: 0.8rem; color: #888;">SCORE</div>
+            </div>
+        </div>
+
+        <div class="timer-bar-container">
+            <div class="timer-bar" id="timer-bar"></div>
+        </div>
+
+        <div class="case-card" id="case-card">
+            <!-- Content Injected via JS -->
+            <div class="case-header">
+                <div class="patient-icon"><i data-lucide="user" size="32" color="#00f0ff"></i></div>
+                <div>
+                    <h3 style="margin: 0; font-size: 1.2rem;" id="patient-demographics">Mujer, 35 años</h3>
+                    <div style="color: var(--primary-magenta);" id="patient-condition">Inconsciente</div>
+                </div>
+            </div>
+            <div class="vital-signs" id="vital-signs">
+                <!-- Vitals Injected -->
+            </div>
+        </div>
+
+        <div class="triage-actions">
+            <button class="btn-triage btn-green" onclick="app.handleAnswer('VERDE')">VERDE (P3)</button>
+            <button class="btn-triage btn-yellow" onclick="app.handleAnswer('AMARILLO')">AMARILLO (P2)</button>
+            <button class="btn-triage btn-red" onclick="app.handleAnswer('ROJO')">ROJO (P1)</button>
+            <button class="btn-triage btn-black" onclick="app.handleAnswer('NEGRO')">NEGRO (P4)</button>
+        </div>
+    </div>
+
+    <!-- Results Screen -->
+    <div id="screen-results" class="app-container screen hidden">
+        <div class="results-card">
+            <h1 id="result-title" class="text-cyan">SIMULACIÓN COMPLETADA</h1>
+            <p id="result-subtitle">Has completado los 10 casos</p>
+
+            <div class="final-score" id="final-score">1250</div>
+
+            <div class="stats-grid" id="stats-grid">
+                <!-- Stats injected -->
+            </div>
+
+            <div id="rank-badge"
+                style="padding: 10px; background: rgba(255,255,255,0.1); display: inline-block; margin-bottom: 20px; font-weight: bold;">
+                RANGO: EXPERTO
+            </div>
+
+            <div class="btn-group">
+                <button class="btn-cyber" onclick="app.restartGame()">REINICIAR (MISMO MÓDULO)</button>
+                <button class="btn-cyber magenta" onclick="app.goHome()">NUEVO JUEGO (INICIO)</button>
+                <button class="btn-cyber lime" onclick="app.exportToExcel()">EXPORTAR EXCEL</button>
+            </div>
+
+            <div id="review-section"
+                style="margin-top: 30px; text-align: left; border-top: 1px solid #333; padding-top: 20px; display: none;">
+                <h3 class="text-magenta">REVISIÓN DE ERRORES</h3>
+                <div id="review-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Feedback Overlay -->
+    <div id="feedback-overlay" class="feedback-overlay hidden">
+        <div class="feedback-panel" id="feedback-panel">
+            <div class="feedback-title" id="fb-title">RESPUESTA INCORRECTA</div>
+            <div class="feedback-content">
+                <p>Tu respuesta: <span id="fb-user-ans"></span></p>
+                <p>Correcto: <span id="fb-correct-ans" class="correct-tag"></span></p>
+                <div
+                    style="background: rgba(255,255,255,0.05); padding: 15px; border-left: 2px solid var(--primary-cyan); margin: 15px 0;">
+                    <p style="margin:0; color: #ddd;" id="fb-explanation">Explicación aquí...</p>
+                </div>
+                <div style="font-size: 0.9rem; color: #aaa;" id="fb-steps">
+                    1. Camina? No<br>2. Respira? Sí...
+                </div>
+            </div>
+            <button class="btn-next" onclick="app.closeFeedback()">CONTINUAR >></button>
+        </div>
+    </div>
+
+    <footer>
+        <a href="https://sanidadedtech.es/" target="_blank">V. López (@sanidadedtech)</a>
+    </footer>
+
+    <!-- Game Logic -->
+    <script>
+        // Audio Synthesis (No external files)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        const Sound = {
+            playTone: (freq, type, duration) => {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            },
+            correct: () => {
+                Sound.playTone(600, 'sine', 0.1);
+                setTimeout(() => Sound.playTone(800, 'sine', 0.2), 100);
+            },
+            wrong: () => {
+                Sound.playTone(150, 'sawtooth', 0.3);
+                setTimeout(() => Sound.playTone(100, 'sawtooth', 0.4), 150);
+            },
+            tick: () => Sound.playTone(800, 'square', 0.05),
+            gameOver: () => {
+                Sound.playTone(300, 'sawtooth', 0.5);
+                setTimeout(() => Sound.playTone(250, 'sawtooth', 0.5), 400);
+                setTimeout(() => Sound.playTone(200, 'sawtooth', 1.0), 800);
+            }
+        };
+
+        // --- DATA GENERATION FACTORY ---
+        // To satisfy "Multiples casos" and "Aleatoriedad"
+        class CaseFactory {
+            static get methods() { return ['START', 'SHORT', 'SIEVE']; }
+
+            static generateAll() {
+                const cases = { START: [], SHORT: [], SIEVE: [] };
+
+                // Helper to create case
+                const c = (method, id, demo, vitals, correct, logic, expl) => ({
+                    id: `${method}-${id}`,
+                    method,
+                    demographics: demo,
+                    vitals: vitals,
+                    correct: correct,
+                    logic: logic,
+                    explanation: expl
+                });
+
+                // --- START CASES (Sample of 30 possibilities logic) ---
+                // Green (Walking)
+                for (let i = 1; i <= 10; i++) {
+                    cases.START.push(c('START', `G${i}`,
+                        `${['Hombre', 'Mujer'][i % 2]}, ${20 + i * 2} años. Herida en brazo.`,
+                        { camina: true, respira: true, fr: 20, pulso: 80, mental: 'Alerta' },
+                        'VERDE', '¿Camina? → SÍ',
+                        'Paciente que puede caminar por sí mismo se clasifica automáticamente como VERDE (Prioridad 3) en START.'));
+                }
+
+                // Black (Apnea)
+                for (let i = 1; i <= 5; i++) {
+                    cases.START.push(c('START', `B${i}`,
+                        `Mujer, ${50 + i} años. Inmóvil tras explosión.`,
+                        { camina: false, respira: false, fr: 0, pulso: 0, mental: 'Inconsciente' },
+                        'NEGRO', '1. ¿Camina? NO\n2. ¿Respira? NO (Incluso tras abrir vía)',
+                        'Paciente que no respira tras apertura de vía aérea es clasificado como NEGRO (Fallecido).'));
+                }
+
+                // Red (Respideratory Rate > 30 or < 10)
+                for (let i = 1; i <= 8; i++) {
+                    let rate = i % 2 === 0 ? 35 : 6;
+                    cases.START.push(c('START', `R${i}`,
+                        `Hombre, ${30 + i} años. Disnea severa.`,
+                        { camina: false, respira: true, fr: rate, pulso: 100, mental: 'Confuso' },
+                        'ROJO', `1. ¿Camina? NO\n2. ¿Respira? SÍ\n3. FR: ${rate} (<10 o >30)`,
+                        `Frecuencia respiratoria alterada (${rate} rpm) indica prioridad inmediata (ROJO).`));
+                }
+
+                // Red (Perfusion/Pulse)
+                for (let i = 1; i <= 5; i++) {
+                    cases.START.push(c('START', `RP${i}`,
+                        `Niño, ${8 + i} años. Pálido.`,
+                        { camina: false, respira: true, fr: 25, pulso: 130, capilar: '>2s', mental: 'Confuso' },
+                        'ROJO', '1. ¿Camina? NO\n2. Respira SÍ (FR Normal)\n3. Pulso > 120 (o Capilar > 2s)',
+                        'Fallo circulatorio (pulso > 120 o relleno capilar lento) clasifica como ROJO.'));
+                }
+
+                // Yellow (Stable)
+                for (let i = 1; i <= 8; i++) {
+                    cases.START.push(c('START', `Y${i}`,
+                        `Mujer, ${25 + i} años. No puede mover piernas.`,
+                        { camina: false, respira: true, fr: 20, pulso: 90, mental: 'Obedece' },
+                        'AMARILLO', '1. Camina NO\n2. Respira SÍ (Normal)\n3. Pulso Normal\n4. ¿Obedece? SÍ',
+                        'Paciente que no camina pero tiene constantes normales y obedece órdenes es AMARILLO.'));
+                }
+
+                // --- SHORT CASES ---
+                // Green
+                for (let i = 1; i <= 8; i++) {
+                    cases.SHORT.push(c('SHORT', `G${i}`,
+                        `Varón, ${18 + i} años. Dolor en muñeca.`,
+                        { camina: true, habla: true, obedece: true, respira: true },
+                        'VERDE', '¿Puede caminar? → SÍ',
+                        'SHORT: Si camina, es VERDE.'));
+                }
+                // Yellow (Talks + Obeys)
+                for (let i = 1; i <= 8; i++) {
+                    cases.SHORT.push(c('SHORT', `Y${i}`,
+                        `Mujer, ${40 + i} años. Fractura pierna visible.`,
+                        { camina: false, habla: true, obedece: true, respira: true },
+                        'AMARILLO', '1. ¿Camina? NO\n2. ¿Habla y obedece? SÍ',
+                        'SHORT: Si no camina pero habla sin dificultad y obedece órdenes, es AMARILLO.'));
+                }
+                // Red (Fails Talk/Obey but Breathes)
+                for (let i = 1; i <= 8; i++) {
+                    cases.SHORT.push(c('SHORT', `R${i}`,
+                        `Anciano, ${70 + i} años. Confuso.`,
+                        { camina: false, habla: false, obedece: false, respira: true, signos_circulacion: true },
+                        'ROJO', '1. ¿Camina? NO\n2. ¿Habla/Obedece? NO\n3. ¿Respira/Signos vida? SÍ',
+                        'SHORT: Falla en hablar/obedecer pero tiene signos de circulación/respiración es ROJO.'));
+                }
+                // Black
+                for (let i = 1; i <= 5; i++) {
+                    cases.SHORT.push(c('SHORT', `B${i}`,
+                        `Víctima trauma severo.`,
+                        { camina: false, habla: false, obedece: false, respira: false, signos_circulacion: false },
+                        'NEGRO', 'Sin signos vitales ni respiración',
+                        'SHORT: Ausencia de respiración y signos de circulación = NEGRO.'));
+                }
+
+                // --- SIEVE CASES ---
+                // Priority 3 (Walking)
+                for (let i = 1; i <= 8; i++) cases.SIEVE.push(c('SIEVE', `G${i}`, `Mujer ${20 + i}a, abrasiones.`, { camina: true }, 'VERDE', '¿Camina? → SÍ', 'SIEVE: Caminar = P3 (Demorable).'));
+
+                // Priority 1 (Apnea -> Airway -> NO) => Dead (P4)
+                cases.SIEVE.push(c('SIEVE', 'B1', 'Trauma craneal severo.', { camina: false, respira: false, apertura_via: 'No respira' }, 'NEGRO', 'No respira tras apertura vía aérea', 'SIEVE: Apnea persistente = P4.'));
+
+                // Priority 1 (Apnea -> Airway -> YES) => P1
+                cases.SIEVE.push(c('SIEVE', 'R1_Air', 'Obstrucción vía.', { camina: false, respira: false, apertura_via: 'Respira' }, 'ROJO', 'Respira tras apertura vía', 'SIEVE: Si recupera respiración tras maniobra = P1 (Inmediato).'));
+
+                // Priority 1 (Rate <10 or >29) - Note: Sieve uses specific cutoffs
+                cases.SIEVE.push(c('SIEVE', 'R_RateH', 'Disnea.', { camina: false, respira: true, fr: 35 }, 'ROJO', 'FR > 30', 'SIEVE: Frecuencia > 30 es P1.'));
+                cases.SIEVE.push(c('SIEVE', 'R_RateL', 'Bradipnea.', { camina: false, respira: true, fr: 8 }, 'ROJO', 'FR < 10', 'SIEVE: Frecuencia < 10 es P1.'));
+
+                // Priority 1 (Pulse > 120 or Capillary)
+                cases.SIEVE.push(c('SIEVE', 'R_Pulse', 'Palidez extrema.', { camina: false, respira: true, fr: 20, pulso: 130 }, 'ROJO', 'FR Normal, Pulso > 120', 'SIEVE: Pulso > 120 clasifica como P1.'));
+
+                // Priority 2 (Everything else)
+                for (let i = 1; i <= 10; i++) {
+                    cases.SIEVE.push(c('SIEVE', `Y${i}`, `Hombre ${30 + i}a, fractura fémur.`,
+                        { camina: false, respira: true, fr: 22, pulso: 90 },
+                        'AMARILLO', '1. No camina\n2. FR 10-29\n3. Pulso < 120',
+                        'SIEVE: No camina, pero FR y Pulso en rangos normales = P2 (Urgente).'));
+                }
+
+                return cases;
+            }
+        }
+
+        // --- APP LOGIC ---
+        const app = {
+            state: {
+                username: '',
+                method: null,
+                cases: [],
+                currentIndex: 0,
+                score: 0,
+                lives: 3,
+                timeLeft: 30,
+                timerId: null,
+                isPlaying: false,
+                reviewList: [],
+                history: []
+            },
+
+            // Init
+            init: () => {
+                lucide.createIcons();
+                // Load history
+                const saved = localStorage.getItem('triaje_history');
+                if (saved) app.state.history = JSON.parse(saved);
+            },
+
+            startGame: (method) => {
+                const usernameInput = document.getElementById('username');
+                if (!usernameInput.value.trim() && method !== 'PRACTICE') {
+                    usernameInput.style.borderColor = 'red';
+                    usernameInput.classList.add('animate-shake');
+                    setTimeout(() => usernameInput.classList.remove('animate-shake'), 500);
+                    return;
+                }
+
+                app.state.username = usernameInput.value || 'Anonimo';
+                app.state.method = method === 'PRACTICE' ? 'START' : method; // Practice uses START pool mixed or just one. Let's make practice random mix? Or simple. Let's stick to selected logic. If practice, we pick random from all? 
+                // Creating robust lists
+                const allCases = CaseFactory.generateAll();
+                let pool = [];
+
+                if (method === 'PRACTICE') {
+                    app.state.method = 'PRÁCTICA (MIXTO)';
+                    // Mix all
+                    pool = [...allCases.START, ...allCases.SHORT]; // Sieve logic is different, mixing might confuse. Let's just use Start for practice or random method per case? 
+                    // To be safe and educational, let's use START for Practice or ask. The prompt says "10 casos aleatorios". Let's use START as default for practice complexity.
+                    pool = allCases.START;
+                } else {
+                    pool = allCases[method];
+                }
+
+                // Shuffle and pick 10
+                app.state.cases = pool.sort(() => 0.5 - Math.random()).slice(0, 10);
+                app.state.currentIndex = 0;
+                app.state.score = 0;
+                app.state.lives = 3;
+                app.state.reviewList = [];
+                app.state.isPlaying = true;
+
+                // UI Reset
+                document.getElementById('screen-start').classList.add('hidden');
+                document.getElementById('screen-results').classList.add('hidden');
+                document.getElementById('screen-game').classList.remove('hidden');
+                document.getElementById('hud-mode').innerText = app.state.method;
+
+                app.updateLivesUI();
+                app.loadCase();
+            },
+
+            loadCase: () => {
+                if (app.state.currentIndex >= 10 || app.state.lives <= 0) {
+                    app.endGame(app.state.lives > 0);
+                    return;
+                }
+
+                const currentCase = app.state.cases[app.state.currentIndex];
+                app.state.timeLeft = 30;
+
+                // Update HUD
+                document.getElementById('hud-case-counter').innerText = `CASO ${app.state.currentIndex + 1}/10`;
+                document.getElementById('hud-score').innerText = app.state.score;
+
+                // Render Case
+                document.getElementById('patient-demographics').innerText = currentCase.demographics;
+                const vDiv = document.getElementById('vital-signs');
+                vDiv.innerHTML = '';
+
+                // Dynamic vitals display based on data
+                for (const [key, value] of Object.entries(currentCase.vitals)) {
+                    let label = key.toUpperCase();
+                    if (key === 'fr') label = 'FREC. RESP.';
+                    // Formatting booleans
+                    let displayVal = value;
+                    if (value === true) displayVal = 'SÍ';
+                    if (value === false) displayVal = 'NO';
+
+                    vDiv.innerHTML += `
+                        <div class="vital">
+                            <span class="vital-label">${label}</span>
+                            <div class="vital-value">${displayVal}</div>
+                        </div>
+                    `;
+                }
+
+                app.startTimer();
+            },
+
+            startTimer: () => {
+                clearInterval(app.state.timerId);
+                const bar = document.getElementById('timer-bar');
+                bar.classList.remove('critical');
+
+                app.state.timerId = setInterval(() => {
+                    app.state.timeLeft--;
+                    const pct = (app.state.timeLeft / 30) * 100;
+                    bar.style.width = `${pct}%`;
+
+                    if (app.state.timeLeft <= 10) section_sound();
+                    if (app.state.timeLeft <= 5) bar.classList.add('critical');
+
+                    if (app.state.timeLeft <= 0) {
+                        clearInterval(app.state.timerId);
+                        app.handleAnswer('TIMEOUT');
+                    }
+                }, 1000);
+
+                function section_sound() {
+                    // Optional tick sound
+                    if (app.state.timeLeft <= 5) Sound.tick();
+                }
+            },
+
+            handleAnswer: (selectedColor) => {
+                clearInterval(app.state.timerId);
+                const currentCase = app.state.cases[app.state.currentIndex];
+                const isCorrect = selectedColor === currentCase.correct;
+
+                const feedbackSound = document.getElementById('feedback-sound');
+
+                if (isCorrect) {
+                    Sound.correct();
+                    // Score: 100 + time bonus
+                    const bonus = app.state.timeLeft * 10;
+                    app.state.score += (100 + bonus);
+                    document.getElementById('hud-score').innerText = app.state.score;
+
+                    // Visual feedback
+                    const card = document.getElementById('case-card');
+                    card.style.borderColor = 'var(--triage-green)';
+                    card.style.boxShadow = '0 0 30px var(--triage-green)';
+
+                    setTimeout(() => {
+                        card.style.borderColor = 'var(--primary-cyan)';
+                        card.style.boxShadow = '0 0 15px rgba(0, 240, 255, 0.1)';
+                        app.state.currentIndex++;
+                        app.loadCase();
+                    }, 1500);
+                } else {
+                    Sound.wrong();
+                    app.state.lives--;
+                    app.state.score -= 50;
+                    if (app.state.score < 0) app.state.score = 0;
+
+                    app.updateLivesUI();
+
+                    // Log error
+                    app.state.reviewList.push({
+                        caseId: currentCase.id,
+                        userAns: selectedColor === 'TIMEOUT' ? 'TIEMPO AGOTADO' : selectedColor,
+                        correctAns: currentCase.correct,
+                        explanation: currentCase.explanation,
+                        logic: currentCase.logic
+                    });
+
+                    // Show Modal
+                    app.showFeedbackModal(currentCase, selectedColor);
+                }
+            },
+
+            updateLivesUI: () => {
+                const container = document.getElementById('lives-container');
+                container.innerHTML = '';
+                for (let i = 0; i < 3; i++) {
+                    const lost = i >= app.state.lives;
+                    container.innerHTML += `<i data-lucide="heart" class="heart ${lost ? 'lost' : 'beating'}" style="${lost ? 'color:#444' : ''}"></i>`;
+                }
+                lucide.createIcons();
+            },
+
+            showFeedbackModal: (caseData, userChoice) => {
+                const modal = document.getElementById('feedback-overlay');
+                const panel = document.getElementById('feedback-panel');
+
+                panel.className = 'feedback-panel feedback-incorrect';
+                document.getElementById('fb-title').innerText = userChoice === 'TIMEOUT' ? 'TIEMPO AGOTADO' : 'RESPUESTA INCORRECTA';
+                document.getElementById('fb-user-ans').innerText = userChoice;
+                document.getElementById('fb-user-ans').className = 'incorrect-tag';
+                document.getElementById('fb-correct-ans').innerText = caseData.correct;
+                document.getElementById('fb-explanation').innerText = caseData.explanation;
+                document.getElementById('fb-steps').innerText = caseData.logic;
+
+                modal.classList.remove('hidden');
+
+                // Auto close logic removed in favor of "Continuar" button as per prompt but we can enforce delay
+            },
+
+            closeFeedback: () => {
+                document.getElementById('feedback-overlay').classList.add('hidden');
+                app.state.currentIndex++;
+                app.loadCase();
+            },
+
+            endGame: (completed) => {
+                clearInterval(app.state.timerId);
+                app.state.isPlaying = false;
+
+                document.getElementById('screen-game').classList.add('hidden');
+                document.getElementById('screen-results').classList.remove('hidden');
+
+                if (completed) Sound.correct(); // Victory
+                else Sound.gameOver();
+
+                const title = document.getElementById('result-title');
+                const sub = document.getElementById('result-subtitle');
+                const scoreDisplay = document.getElementById('final-score');
+                const badge = document.getElementById('rank-badge');
+
+                title.innerText = completed ? "¡SIMULACIÓN COMPLETADA!" : "GAME OVER";
+                title.className = completed ? "text-lime" : "text-magenta";
+                sub.innerText = completed
+                    ? "Has completado los 10 casos con éxito"
+                    : `Has completado ${app.state.currentIndex} de 10 casos`;
+
+                scoreDisplay.innerText = app.state.score;
+
+                // Rank
+                const hits = 10 - app.state.reviewList.length; // Approximate if not game over
+                // Real stats
+                const totalPlayed = app.state.currentIndex;
+                const errors = app.state.reviewList.length;
+                const correct = totalPlayed - errors; // Note: if game over in middle, this math holds for played cases
+
+                let rank = "EN FORMACIÓN";
+                const pct = (correct / totalPlayed) * 100;
+                if (completed) {
+                    if (correct >= 10) rank = "EXPERTO";
+                    else if (correct >= 8) rank = "AVANZADO";
+                    else if (correct >= 6) rank = "COMPETENTE";
+                } else {
+                    rank = "BAJA";
+                }
+                badge.innerText = `RANGO: ${rank}`;
+
+                // Stats Grid
+                const grid = document.getElementById('stats-grid');
+                grid.innerHTML = `
+                    <div class="stat-item"><span>Método:</span> <span>${app.state.method}</span></div>
+                    <div class="stat-item"><span>Completados:</span> <span>${app.state.currentIndex}/10</span></div>
+                    <div class="stat-item"><span>Aciertos:</span> <span class="text-lime">${correct}</span></div>
+                    <div class="stat-item"><span>Errores:</span> <span class="text-magenta">${errors}</span></div>
+                `;
+
+                // Review List
+                const reviewDiv = document.getElementById('review-section');
+                const list = document.getElementById('review-list');
+                list.innerHTML = '';
+                if (app.state.reviewList.length > 0) {
+                    reviewDiv.style.display = 'block';
+                    app.state.reviewList.forEach(item => {
+                        list.innerHTML += `
+                            <div style="margin-bottom: 15px; border-bottom: 1px dashed #333; padding-bottom: 10px;">
+                                <div style="color: #fff;">Caso ${item.caseId}</div>
+                                <div style="font-size: 0.9rem; color: #888;">Tu: ${item.userAns} | Correcto: ${item.correctAns}</div>
+                                <div style="font-size: 0.8rem; margin-top: 5px;">${item.explanation}</div>
+                            </div>
+                        `;
+                    });
+                } else {
+                    reviewDiv.style.display = 'none';
+                }
+
+                // Save High Score
+                localStorage.setItem('triaje_highscore', Math.max(app.state.score, localStorage.getItem('triaje_highscore') || 0));
+            },
+
+            restartGame: () => {
+                app.startGame(app.state.method);
+            },
+
+            goHome: () => {
+                document.getElementById('screen-results').classList.add('hidden');
+                document.getElementById('screen-start').classList.remove('hidden');
+            },
+
+            exportToExcel: () => {
+                const data = [
+                    ["Reporte TriajeEdTech"],
+                    ["Usuario", app.state.username],
+                    ["Fecha", new Date().toLocaleString()],
+                    ["Método", app.state.method],
+                    ["Puntuación Final", app.state.score],
+                    ["Estado", app.state.lives > 0 ? "Completado" : "Game Over"],
+                    [],
+                    ["Registro de Errores"],
+                    ["ID Caso", "Respuesta Usuario", "Respuesta Correcta", "Explicación"]
+                ];
+
+                app.state.reviewList.forEach(r => {
+                    data.push([r.caseId, r.userAns, r.correctAns, r.explanation]);
+                });
+
+                const wb = XLSX.utils.book_new();
+                const ws = XLSX.utils.aoa_to_sheet(data);
+                XLSX.utils.book_append_sheet(wb, ws, "Resultados");
+                XLSX.writeFile(wb, `TriajeEdTech_${app.state.username}_${Date.now()}.xlsx`);
+            }
+        };
+
+        // Initialize icons
+        app.init();
+    </script>
+</body>
+
+</html>

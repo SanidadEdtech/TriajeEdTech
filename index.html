@@ -6,19 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TriajeEdTech - Simulador Cyberpunk</title>
 
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Share+Tech+Mono&display=swap"
-        rel="stylesheet">
-
-    <!-- Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-
-    <!-- Excel Export -->
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
-
     <style>
         :root {
             --bg-color: #0a0a0a;
@@ -42,6 +29,10 @@
         * {
             box-sizing: border-box;
             user-select: none;
+        }
+
+        input {
+            user-select: text;
         }
 
         body {
@@ -161,7 +152,7 @@
             left: -2px;
             right: -2px;
             bottom: -2px;
-            background: linear-gradient(45deg, var(--primary-magenta), transparent, var(--services-cyan));
+            background: linear-gradient(45deg, var(--primary-magenta), transparent, var(--primary-cyan));
             z-index: -1;
             opacity: 0.5;
         }
@@ -595,6 +586,7 @@
             text-shadow: 0 0 10px var(--primary-magenta);
         }
     </style>
+<link rel="stylesheet" href="fonts/fonts.css">
 </head>
 
 <body>
@@ -618,16 +610,14 @@
         </div>
 
         <div style="text-align: center;">
-            <p style="color: #fff; letter-spacing: 2px;">SELECCIONE PROTOCOLO</p>
+            <p style="color: #fff; letter-spacing: 2px;">PROTOCOLO START · TRIAJE EN INCIDENTES CON MÚLTIPLES VÍCTIMAS</p>
             <div class="method-selector">
-                <button class="btn-cyber" onclick="app.startGame('START')">START</button>
-                <button class="btn-cyber magenta" onclick="app.startGame('SHORT')">SHORT</button>
-                <button class="btn-cyber lime" onclick="app.startGame('SIEVE')">SIEVE</button>
+                <button class="btn-cyber" onclick="app.startGame('START')">INICIAR SIMULACIÓN</button>
             </div>
             <!-- Practice Mode -->
             <div style="margin-top: 30px;">
                 <button class="btn-cyber" style="border-color: #555; color: #888; font-size: 0.9rem; padding: 10px;"
-                    onclick="app.startGame('PRACTICE')">MODO PRÁCTICA (ALEATORIO)</button>
+                    onclick="app.startGame('PRACTICE')">MODO PRÁCTICA (SIN NOMBRE)</button>
             </div>
         </div>
     </div>
@@ -641,11 +631,7 @@
             </div>
             <div style="text-align: center;">
                 <div style="font-size: 1.5rem; font-family: var(--font-title);" id="hud-case-counter">CASO 1/10</div>
-                <div class="lives" id="lives-container">
-                    <i data-lucide="heart" class="heart beating"></i>
-                    <i data-lucide="heart" class="heart beating"></i>
-                    <i data-lucide="heart" class="heart beating"></i>
-                </div>
+                <div class="lives" id="lives-container" aria-label="Vidas restantes: 3"></div>
             </div>
             <div style="text-align: right;">
                 <div style="font-size: 1.5rem; color: var(--accent-yellow);" id="hud-score">0000</div>
@@ -660,7 +646,7 @@
         <div class="case-card" id="case-card">
             <!-- Content Injected via JS -->
             <div class="case-header">
-                <div class="patient-icon"><i data-lucide="user" size="32" color="#00f0ff"></i></div>
+                <div class="patient-icon"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#00f0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></div>
                 <div>
                     <h3 style="margin: 0; font-size: 1.2rem;" id="patient-demographics">Mujer, 35 años</h3>
                     <div style="color: var(--primary-magenta);" id="patient-condition">Inconsciente</div>
@@ -699,7 +685,7 @@
             <div class="btn-group">
                 <button class="btn-cyber" onclick="app.restartGame()">REINICIAR (MISMO MÓDULO)</button>
                 <button class="btn-cyber magenta" onclick="app.goHome()">NUEVO JUEGO (INICIO)</button>
-                <button class="btn-cyber lime" onclick="app.exportToExcel()">EXPORTAR EXCEL</button>
+                <button class="btn-cyber lime" onclick="app.exportToExcel()">EXPORTAR RESULTADOS (EXCEL)</button>
             </div>
 
             <div id="review-section"
@@ -771,129 +757,65 @@
         // --- DATA GENERATION FACTORY ---
         // To satisfy "Multiples casos" and "Aleatoriedad"
         class CaseFactory {
-            static get methods() { return ['START', 'SHORT', 'SIEVE']; }
+            static rnd(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+            static pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
+            // START de adultos: ¿camina? → ¿respira? (apertura de vía aérea) → FR > 30 → pulso radial / relleno capilar → ¿obedece órdenes?
             static generateAll() {
-                const cases = { START: [], SHORT: [], SIEVE: [] };
+                const R = CaseFactory.rnd, P = CaseFactory.pick;
+                const person = () => `${P(['Hombre', 'Mujer'])}, ${R(18, 80)} años`;
+                const normalFR = () => R(12, 28);
+                const cases = [];
+                let n = 0;
+                const add = (prefix, demo, vitals, correct, logic, expl) =>
+                    cases.push({ id: `START-${prefix}${++n}`, method: 'START', demographics: demo, vitals, correct, logic, explanation: expl });
 
-                // Helper to create case
-                const c = (method, id, demo, vitals, correct, logic, expl) => ({
-                    id: `${method}-${id}`,
-                    method,
-                    demographics: demo,
-                    vitals: vitals,
-                    correct: correct,
-                    logic: logic,
-                    explanation: expl
-                });
+                for (let k = 0; k < 6; k++) {
+                    // VERDE: camina
+                    add('G', `${person()}. ${P(['Herida en el brazo', 'Contusión en la cara', 'Esguince de tobillo', 'Abrasiones múltiples', 'Ansiedad, sin lesiones visibles'])}.`,
+                        { camina: true },
+                        'VERDE', '1. ¿Camina? SÍ → VERDE',
+                        'Toda víctima que camina por sí misma se clasifica VERDE (demorable). En START no se valoran más parámetros en este punto.');
 
-                // --- START CASES (Sample of 30 possibilities logic) ---
-                // Green (Walking)
-                for (let i = 1; i <= 10; i++) {
-                    cases.START.push(c('START', `G${i}`,
-                        `${['Hombre', 'Mujer'][i % 2]}, ${20 + i * 2} años. Herida en brazo.`,
-                        { camina: true, respira: true, fr: 20, pulso: 80, mental: 'Alerta' },
-                        'VERDE', '¿Camina? → SÍ',
-                        'Paciente que puede caminar por sí mismo se clasifica automáticamente como VERDE (Prioridad 3) en START.'));
+                    // NEGRO: no respira tras abrir la vía aérea
+                    add('B', `${person()}. ${P(['Inmóvil tras la explosión', 'Atrapado bajo escombros', 'Proyectado tras el impacto'])}.`,
+                        { camina: false, respira: false, apertura: 'No respira' },
+                        'NEGRO', '1. ¿Camina? NO\n2. ¿Respira? NO\n3. Tras abrir la vía aérea: NO respira → NEGRO',
+                        'Si la víctima no respira ni siquiera tras la apertura de la vía aérea, se clasifica NEGRO (fallecida o no recuperable).');
+
+                    // ROJO: respira tras abrir la vía aérea
+                    add('RA', `${person()}. ${P(['Inconsciente en el suelo', 'Tumbado boca arriba, sin movimiento'])}.`,
+                        { camina: false, respira: false, apertura: 'Respira' },
+                        'ROJO', '1. ¿Camina? NO\n2. ¿Respira? NO\n3. Tras abrir la vía aérea: SÍ respira → ROJO',
+                        'Si la víctima empieza a respirar tras la apertura de la vía aérea, se clasifica ROJO (inmediata) y se coloca en posición que mantenga la vía aérea abierta.');
+
+                    // ROJO: FR > 30
+                    const frAlta = R(31, 42);
+                    add('RF', `${person()}. ${P(['Disnea intensa', 'Traumatismo torácico', 'Respiración superficial y rápida'])}.`,
+                        { camina: false, respira: true, fr: frAlta },
+                        'ROJO', `1. ¿Camina? NO\n2. ¿Respira? SÍ\n3. FR ${frAlta} rpm (> 30) → ROJO`,
+                        `Una frecuencia respiratoria superior a 30 rpm (${frAlta}) clasifica a la víctima como ROJO, sin necesidad de valorar más.`);
+
+                    // ROJO: perfusión (pulso radial ausente o relleno capilar > 2 s)
+                    const sinPulso = Math.random() < 0.5;
+                    add('RP', `${person()}. ${P(['Palidez y sudoración', 'Hemorragia en el muslo', 'Piel fría y húmeda'])}.`,
+                        { camina: false, respira: true, fr: normalFR(), pulso_radial: sinPulso ? 'Ausente' : 'Presente', relleno: sinPulso ? '> 2 s' : '> 2 s' },
+                        'ROJO', `1. ¿Camina? NO\n2. ¿Respira? SÍ, FR ≤ 30\n3. ${sinPulso ? 'Pulso radial AUSENTE' : 'Relleno capilar > 2 s'} → ROJO`,
+                        'Con FR ≤ 30, se valora la perfusión: pulso radial ausente o relleno capilar mayor de 2 segundos clasifica como ROJO. Controla las hemorragias externas.');
+
+                    // ROJO: no obedece órdenes
+                    add('RM', `${person()}. ${P(['Golpe en la cabeza', 'Desorientado tras el impacto', 'Responde con palabras inapropiadas'])}.`,
+                        { camina: false, respira: true, fr: normalFR(), pulso_radial: 'Presente', relleno: '≤ 2 s', obedece: false },
+                        'ROJO', '1. ¿Camina? NO\n2. ¿Respira? SÍ, FR ≤ 30\n3. Perfusión correcta\n4. ¿Obedece órdenes sencillas? NO → ROJO',
+                        'Si la respiración y la perfusión son adecuadas pero la víctima no obedece órdenes sencillas, se clasifica ROJO.');
+
+                    // AMARILLO: todo correcto pero no camina
+                    add('Y', `${person()}. ${P(['No puede mover las piernas', 'Fractura abierta de tibia', 'Dolor intenso en la cadera', 'Quemaduras en las piernas'])}.`,
+                        { camina: false, respira: true, fr: normalFR(), pulso_radial: 'Presente', relleno: '≤ 2 s', obedece: true },
+                        'AMARILLO', '1. ¿Camina? NO\n2. ¿Respira? SÍ, FR ≤ 30\n3. Perfusión correcta\n4. ¿Obedece órdenes? SÍ → AMARILLO',
+                        'La víctima que no camina pero respira con FR ≤ 30, tiene buena perfusión y obedece órdenes se clasifica AMARILLO (urgente, demorable).');
                 }
-
-                // Black (Apnea)
-                for (let i = 1; i <= 5; i++) {
-                    cases.START.push(c('START', `B${i}`,
-                        `Mujer, ${50 + i} años. Inmóvil tras explosión.`,
-                        { camina: false, respira: false, fr: 0, pulso: 0, mental: 'Inconsciente' },
-                        'NEGRO', '1. ¿Camina? NO\n2. ¿Respira? NO (Incluso tras abrir vía)',
-                        'Paciente que no respira tras apertura de vía aérea es clasificado como NEGRO (Fallecido).'));
-                }
-
-                // Red (Respideratory Rate > 30 or < 10)
-                for (let i = 1; i <= 8; i++) {
-                    let rate = i % 2 === 0 ? 35 : 6;
-                    cases.START.push(c('START', `R${i}`,
-                        `Hombre, ${30 + i} años. Disnea severa.`,
-                        { camina: false, respira: true, fr: rate, pulso: 100, mental: 'Confuso' },
-                        'ROJO', `1. ¿Camina? NO\n2. ¿Respira? SÍ\n3. FR: ${rate} (<10 o >30)`,
-                        `Frecuencia respiratoria alterada (${rate} rpm) indica prioridad inmediata (ROJO).`));
-                }
-
-                // Red (Perfusion/Pulse)
-                for (let i = 1; i <= 5; i++) {
-                    cases.START.push(c('START', `RP${i}`,
-                        `Niño, ${8 + i} años. Pálido.`,
-                        { camina: false, respira: true, fr: 25, pulso: 130, capilar: '>2s', mental: 'Confuso' },
-                        'ROJO', '1. ¿Camina? NO\n2. Respira SÍ (FR Normal)\n3. Pulso > 120 (o Capilar > 2s)',
-                        'Fallo circulatorio (pulso > 120 o relleno capilar lento) clasifica como ROJO.'));
-                }
-
-                // Yellow (Stable)
-                for (let i = 1; i <= 8; i++) {
-                    cases.START.push(c('START', `Y${i}`,
-                        `Mujer, ${25 + i} años. No puede mover piernas.`,
-                        { camina: false, respira: true, fr: 20, pulso: 90, mental: 'Obedece' },
-                        'AMARILLO', '1. Camina NO\n2. Respira SÍ (Normal)\n3. Pulso Normal\n4. ¿Obedece? SÍ',
-                        'Paciente que no camina pero tiene constantes normales y obedece órdenes es AMARILLO.'));
-                }
-
-                // --- SHORT CASES ---
-                // Green
-                for (let i = 1; i <= 8; i++) {
-                    cases.SHORT.push(c('SHORT', `G${i}`,
-                        `Varón, ${18 + i} años. Dolor en muñeca.`,
-                        { camina: true, habla: true, obedece: true, respira: true },
-                        'VERDE', '¿Puede caminar? → SÍ',
-                        'SHORT: Si camina, es VERDE.'));
-                }
-                // Yellow (Talks + Obeys)
-                for (let i = 1; i <= 8; i++) {
-                    cases.SHORT.push(c('SHORT', `Y${i}`,
-                        `Mujer, ${40 + i} años. Fractura pierna visible.`,
-                        { camina: false, habla: true, obedece: true, respira: true },
-                        'AMARILLO', '1. ¿Camina? NO\n2. ¿Habla y obedece? SÍ',
-                        'SHORT: Si no camina pero habla sin dificultad y obedece órdenes, es AMARILLO.'));
-                }
-                // Red (Fails Talk/Obey but Breathes)
-                for (let i = 1; i <= 8; i++) {
-                    cases.SHORT.push(c('SHORT', `R${i}`,
-                        `Anciano, ${70 + i} años. Confuso.`,
-                        { camina: false, habla: false, obedece: false, respira: true, signos_circulacion: true },
-                        'ROJO', '1. ¿Camina? NO\n2. ¿Habla/Obedece? NO\n3. ¿Respira/Signos vida? SÍ',
-                        'SHORT: Falla en hablar/obedecer pero tiene signos de circulación/respiración es ROJO.'));
-                }
-                // Black
-                for (let i = 1; i <= 5; i++) {
-                    cases.SHORT.push(c('SHORT', `B${i}`,
-                        `Víctima trauma severo.`,
-                        { camina: false, habla: false, obedece: false, respira: false, signos_circulacion: false },
-                        'NEGRO', 'Sin signos vitales ni respiración',
-                        'SHORT: Ausencia de respiración y signos de circulación = NEGRO.'));
-                }
-
-                // --- SIEVE CASES ---
-                // Priority 3 (Walking)
-                for (let i = 1; i <= 8; i++) cases.SIEVE.push(c('SIEVE', `G${i}`, `Mujer ${20 + i}a, abrasiones.`, { camina: true }, 'VERDE', '¿Camina? → SÍ', 'SIEVE: Caminar = P3 (Demorable).'));
-
-                // Priority 1 (Apnea -> Airway -> NO) => Dead (P4)
-                cases.SIEVE.push(c('SIEVE', 'B1', 'Trauma craneal severo.', { camina: false, respira: false, apertura_via: 'No respira' }, 'NEGRO', 'No respira tras apertura vía aérea', 'SIEVE: Apnea persistente = P4.'));
-
-                // Priority 1 (Apnea -> Airway -> YES) => P1
-                cases.SIEVE.push(c('SIEVE', 'R1_Air', 'Obstrucción vía.', { camina: false, respira: false, apertura_via: 'Respira' }, 'ROJO', 'Respira tras apertura vía', 'SIEVE: Si recupera respiración tras maniobra = P1 (Inmediato).'));
-
-                // Priority 1 (Rate <10 or >29) - Note: Sieve uses specific cutoffs
-                cases.SIEVE.push(c('SIEVE', 'R_RateH', 'Disnea.', { camina: false, respira: true, fr: 35 }, 'ROJO', 'FR > 30', 'SIEVE: Frecuencia > 30 es P1.'));
-                cases.SIEVE.push(c('SIEVE', 'R_RateL', 'Bradipnea.', { camina: false, respira: true, fr: 8 }, 'ROJO', 'FR < 10', 'SIEVE: Frecuencia < 10 es P1.'));
-
-                // Priority 1 (Pulse > 120 or Capillary)
-                cases.SIEVE.push(c('SIEVE', 'R_Pulse', 'Palidez extrema.', { camina: false, respira: true, fr: 20, pulso: 130 }, 'ROJO', 'FR Normal, Pulso > 120', 'SIEVE: Pulso > 120 clasifica como P1.'));
-
-                // Priority 2 (Everything else)
-                for (let i = 1; i <= 10; i++) {
-                    cases.SIEVE.push(c('SIEVE', `Y${i}`, `Hombre ${30 + i}a, fractura fémur.`,
-                        { camina: false, respira: true, fr: 22, pulso: 90 },
-                        'AMARILLO', '1. No camina\n2. FR 10-29\n3. Pulso < 120',
-                        'SIEVE: No camina, pero FR y Pulso en rangos normales = P2 (Urgente).'));
-                }
-
-                return cases;
+                return { START: cases };
             }
         }
 
@@ -915,7 +837,6 @@
 
             // Init
             init: () => {
-                lucide.createIcons();
                 // Load history
                 const saved = localStorage.getItem('triaje_history');
                 if (saved) app.state.history = JSON.parse(saved);
@@ -931,23 +852,20 @@
                 }
 
                 app.state.username = usernameInput.value || 'Anonimo';
-                app.state.method = method === 'PRACTICE' ? 'START' : method; // Practice uses START pool mixed or just one. Let's make practice random mix? Or simple. Let's stick to selected logic. If practice, we pick random from all? 
+                app.state.method = 'START';
                 // Creating robust lists
                 const allCases = CaseFactory.generateAll();
                 let pool = [];
 
-                if (method === 'PRACTICE') {
-                    app.state.method = 'PRÁCTICA (MIXTO)';
-                    // Mix all
-                    pool = [...allCases.START, ...allCases.SHORT]; // Sieve logic is different, mixing might confuse. Let's just use Start for practice or random method per case? 
-                    // To be safe and educational, let's use START for Practice or ask. The prompt says "10 casos aleatorios". Let's use START as default for practice complexity.
-                    pool = allCases.START;
-                } else {
-                    pool = allCases[method];
-                }
+                if (method === 'PRACTICE') app.state.method = 'START · PRÁCTICA';
+                pool = allCases.START;
 
-                // Shuffle and pick 10
-                app.state.cases = pool.sort(() => 0.5 - Math.random()).slice(0, 10);
+                // Mezcla imparcial (Fisher-Yates) y 10 casos
+                for (let k = pool.length - 1; k > 0; k--) {
+                    const m = Math.floor(Math.random() * (k + 1));
+                    [pool[k], pool[m]] = [pool[m], pool[k]];
+                }
+                app.state.cases = pool.slice(0, 10);
                 app.state.currentIndex = 0;
                 app.state.score = 0;
                 app.state.lives = 3;
@@ -979,13 +897,14 @@
 
                 // Render Case
                 document.getElementById('patient-demographics').innerText = currentCase.demographics;
+                document.getElementById('patient-condition').innerText = 'Valora siguiendo el algoritmo START';
                 const vDiv = document.getElementById('vital-signs');
                 vDiv.innerHTML = '';
 
                 // Dynamic vitals display based on data
                 for (const [key, value] of Object.entries(currentCase.vitals)) {
-                    let label = key.toUpperCase();
-                    if (key === 'fr') label = 'FREC. RESP.';
+                    const labels = { camina: '¿Camina?', respira: '¿Respira?', apertura: 'Tras abrir vía aérea', fr: 'Frec. respiratoria (rpm)', pulso_radial: 'Pulso radial', relleno: 'Relleno capilar', obedece: '¿Obedece órdenes?' };
+                    const label = labels[key] || key.toUpperCase();
                     // Formatting booleans
                     let displayVal = value;
                     if (value === true) displayVal = 'SÍ';
@@ -1032,8 +951,6 @@
                 const currentCase = app.state.cases[app.state.currentIndex];
                 const isCorrect = selectedColor === currentCase.correct;
 
-                const feedbackSound = document.getElementById('feedback-sound');
-
                 if (isCorrect) {
                     Sound.correct();
                     // Score: 100 + time bonus
@@ -1079,9 +996,9 @@
                 container.innerHTML = '';
                 for (let i = 0; i < 3; i++) {
                     const lost = i >= app.state.lives;
-                    container.innerHTML += `<i data-lucide="heart" class="heart ${lost ? 'lost' : 'beating'}" style="${lost ? 'color:#444' : ''}"></i>`;
+                    container.innerHTML += `<span class="heart ${lost ? 'lost' : 'beating'}" style="display:inline-flex;${lost ? 'color:#444' : ''}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></span>`;
                 }
-                lucide.createIcons();
+                container.setAttribute('aria-label', `Vidas restantes: ${app.state.lives}`);
             },
 
             showFeedbackModal: (caseData, userChoice) => {
@@ -1181,7 +1098,7 @@
             },
 
             restartGame: () => {
-                app.startGame(app.state.method);
+                app.startGame(app.state.method === 'START' ? 'START' : 'PRACTICE');
             },
 
             goHome: () => {
@@ -1190,26 +1107,24 @@
             },
 
             exportToExcel: () => {
-                const data = [
-                    ["Reporte TriajeEdTech"],
-                    ["Usuario", app.state.username],
-                    ["Fecha", new Date().toLocaleString()],
-                    ["Método", app.state.method],
-                    ["Puntuación Final", app.state.score],
-                    ["Estado", app.state.lives > 0 ? "Completado" : "Game Over"],
+                const rows = [
+                    ['Reporte TriajeEdTech (START)'],
+                    ['Usuario', app.state.username],
+                    ['Fecha', new Date().toLocaleString('es-ES')],
+                    ['Modo', app.state.method],
+                    ['Puntuación final', app.state.score],
+                    ['Estado', app.state.lives > 0 ? 'Completado' : 'Game Over'],
                     [],
-                    ["Registro de Errores"],
-                    ["ID Caso", "Respuesta Usuario", "Respuesta Correcta", "Explicación"]
+                    ['Registro de errores'],
+                    ['ID caso', 'Respuesta', 'Respuesta correcta', 'Explicación']
                 ];
-
-                app.state.reviewList.forEach(r => {
-                    data.push([r.caseId, r.userAns, r.correctAns, r.explanation]);
-                });
-
-                const wb = XLSX.utils.book_new();
-                const ws = XLSX.utils.aoa_to_sheet(data);
-                XLSX.utils.book_append_sheet(wb, ws, "Resultados");
-                XLSX.writeFile(wb, `TriajeEdTech_${app.state.username}_${Date.now()}.xlsx`);
+                app.state.reviewList.forEach(r => rows.push([r.caseId, r.userAns, r.correctAns, r.explanation]));
+                const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                const csv = '\ufeff' + rows.map(row => row.map(esc).join(';')).join('\r\n');
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+                a.download = `TriajeEdTech_${app.state.username}_${Date.now()}.csv`;
+                document.body.appendChild(a); a.click(); a.remove();
             }
         };
 

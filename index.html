@@ -645,11 +645,12 @@
 
         <div class="case-card" id="case-card">
             <!-- Content Injected via JS -->
+            <div id="case-incident" style="font-size: 0.85rem; color: var(--accent-yellow); margin-bottom: 12px; letter-spacing: 1px;"></div>
             <div class="case-header">
                 <div class="patient-icon"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#00f0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></div>
                 <div>
                     <h3 style="margin: 0; font-size: 1.2rem;" id="patient-demographics">Mujer, 35 años</h3>
-                    <div style="color: var(--primary-magenta);" id="patient-condition">Inconsciente</div>
+                    <div style="color: #ddd; margin-top: 6px; line-height: 1.4;" id="patient-condition"></div>
                 </div>
             </div>
             <div class="vital-signs" id="vital-signs">
@@ -758,64 +759,131 @@
         // To satisfy "Multiples casos" and "Aleatoriedad"
         class CaseFactory {
             static rnd(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
-            static pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-
-            // START de adultos: ¿camina? → ¿respira? (apertura de vía aérea) → FR > 30 → pulso radial / relleno capilar → ¿obedece órdenes?
-            static generateAll() {
-                const R = CaseFactory.rnd, P = CaseFactory.pick;
-                const person = () => `${P(['Hombre', 'Mujer'])}, ${R(18, 80)} años`;
-                const normalFR = () => R(12, 28);
-                const cases = [];
-                let n = 0;
-                const add = (prefix, demo, vitals, correct, logic, expl) =>
-                    cases.push({ id: `START-${prefix}${++n}`, method: 'START', demographics: demo, vitals, correct, logic, explanation: expl });
-
-                for (let k = 0; k < 6; k++) {
-                    // VERDE: camina
-                    add('G', `${person()}. ${P(['Herida en el brazo', 'Contusión en la cara', 'Esguince de tobillo', 'Abrasiones múltiples', 'Ansiedad, sin lesiones visibles'])}.`,
-                        { camina: true },
-                        'VERDE', '1. ¿Camina? SÍ → VERDE',
-                        'Toda víctima que camina por sí misma se clasifica VERDE (demorable). En START no se valoran más parámetros en este punto.');
-
-                    // NEGRO: no respira tras abrir la vía aérea
-                    add('B', `${person()}. ${P(['Inmóvil tras la explosión', 'Atrapado bajo escombros', 'Proyectado tras el impacto'])}.`,
-                        { camina: false, respira: false, apertura: 'No respira' },
-                        'NEGRO', '1. ¿Camina? NO\n2. ¿Respira? NO\n3. Tras abrir la vía aérea: NO respira → NEGRO',
-                        'Si la víctima no respira ni siquiera tras la apertura de la vía aérea, se clasifica NEGRO (fallecida o no recuperable).');
-
-                    // ROJO: respira tras abrir la vía aérea
-                    add('RA', `${person()}. ${P(['Inconsciente en el suelo', 'Tumbado boca arriba, sin movimiento'])}.`,
-                        { camina: false, respira: false, apertura: 'Respira' },
-                        'ROJO', '1. ¿Camina? NO\n2. ¿Respira? NO\n3. Tras abrir la vía aérea: SÍ respira → ROJO',
-                        'Si la víctima empieza a respirar tras la apertura de la vía aérea, se clasifica ROJO (inmediata) y se coloca en posición que mantenga la vía aérea abierta.');
-
-                    // ROJO: FR > 30
-                    const frAlta = R(31, 42);
-                    add('RF', `${person()}. ${P(['Disnea intensa', 'Traumatismo torácico', 'Respiración superficial y rápida'])}.`,
-                        { camina: false, respira: true, fr: frAlta },
-                        'ROJO', `1. ¿Camina? NO\n2. ¿Respira? SÍ\n3. FR ${frAlta} rpm (> 30) → ROJO`,
-                        `Una frecuencia respiratoria superior a 30 rpm (${frAlta}) clasifica a la víctima como ROJO, sin necesidad de valorar más.`);
-
-                    // ROJO: perfusión (pulso radial ausente o relleno capilar > 2 s)
-                    const sinPulso = Math.random() < 0.5;
-                    add('RP', `${person()}. ${P(['Palidez y sudoración', 'Hemorragia en el muslo', 'Piel fría y húmeda'])}.`,
-                        { camina: false, respira: true, fr: normalFR(), pulso_radial: sinPulso ? 'Ausente' : 'Presente', relleno: sinPulso ? '> 2 s' : '> 2 s' },
-                        'ROJO', `1. ¿Camina? NO\n2. ¿Respira? SÍ, FR ≤ 30\n3. ${sinPulso ? 'Pulso radial AUSENTE' : 'Relleno capilar > 2 s'} → ROJO`,
-                        'Con FR ≤ 30, se valora la perfusión: pulso radial ausente o relleno capilar mayor de 2 segundos clasifica como ROJO. Controla las hemorragias externas.');
-
-                    // ROJO: no obedece órdenes
-                    add('RM', `${person()}. ${P(['Golpe en la cabeza', 'Desorientado tras el impacto', 'Responde con palabras inapropiadas'])}.`,
-                        { camina: false, respira: true, fr: normalFR(), pulso_radial: 'Presente', relleno: '≤ 2 s', obedece: false },
-                        'ROJO', '1. ¿Camina? NO\n2. ¿Respira? SÍ, FR ≤ 30\n3. Perfusión correcta\n4. ¿Obedece órdenes sencillas? NO → ROJO',
-                        'Si la respiración y la perfusión son adecuadas pero la víctima no obedece órdenes sencillas, se clasifica ROJO.');
-
-                    // AMARILLO: todo correcto pero no camina
-                    add('Y', `${person()}. ${P(['No puede mover las piernas', 'Fractura abierta de tibia', 'Dolor intenso en la cadera', 'Quemaduras en las piernas'])}.`,
-                        { camina: false, respira: true, fr: normalFR(), pulso_radial: 'Presente', relleno: '≤ 2 s', obedece: true },
-                        'AMARILLO', '1. ¿Camina? NO\n2. ¿Respira? SÍ, FR ≤ 30\n3. Perfusión correcta\n4. ¿Obedece órdenes? SÍ → AMARILLO',
-                        'La víctima que no camina pero respira con FR ≤ 30, tiene buena perfusión y obedece órdenes se clasifica AMARILLO (urgente, demorable).');
+            static shuffle(arr) {
+                for (let k = arr.length - 1; k > 0; k--) {
+                    const m = Math.floor(Math.random() * (k + 1));
+                    [arr[k], arr[m]] = [arr[m], arr[k]];
                 }
-                return { START: cases };
+                return arr;
+            }
+
+            static get incidents() {
+                return [
+                    { name: 'Colisión múltiple en la autovía, 12 vehículos implicados', tags: ['vehiculo'] },
+                    { name: 'Explosión en una nave industrial', tags: ['fuego'] },
+                    { name: 'Derrumbe parcial de una grada durante un concierto', tags: [] },
+                    { name: 'Incendio en un centro comercial', tags: ['fuego'] },
+                    { name: 'Accidente de autobús volcado en una curva', tags: ['vehiculo'] },
+                    { name: 'Descarrilamiento de un tren de cercanías', tags: ['tren'] },
+                    { name: 'Atropello múltiple durante una cabalgata', tags: ['vehiculo'] },
+                    { name: 'Fuga de gas y explosión en un edificio de viviendas', tags: ['fuego'] },
+                    { name: 'Avalancha de público a la salida de un estadio', tags: [] },
+                    { name: 'Inundación repentina en un aparcamiento subterráneo', tags: ['agua'] }
+                ];
+            }
+
+            static get narratives() {
+                return {
+                    VERDE: ['Se acerca andando hacia ti y te pide ayuda.', 'Camina por la zona buscando a un familiar.', 'Te sigue andando cuando indicas el punto de reunión.', 'Está de pie, hablando por teléfono, nervioso.', 'Sale por su propio pie de la zona del incidente.', 'Se levanta del suelo sin ayuda al oír tus indicaciones.'],
+                    AMARILLO: ['Está sentado en el suelo y te dice que no puede ponerse de pie.', 'Te llama desde el suelo y responde con claridad a lo que le preguntas.', 'Tumbado de lado, consciente; aprieta tu mano cuando se lo pides.', 'Se queja de dolor, pero te dice su nombre y dónde está.', 'Está apoyado contra una pared, sin poder caminar, y sigue tus indicaciones.', 'Consciente y orientado, con mucho dolor al intentar moverse.'],
+                    NEGRO: ['No responde a tu voz ni a estímulos.', 'No ves movimientos respiratorios al acercarte.', 'Lo encuentras inmóvil, sin respuesta.', 'No reacciona cuando le hablas ni cuando lo tocas.'],
+                    ROJO_VIA: ['No responde a tu voz ni a estímulos.', 'No ves movimientos respiratorios al acercarte.', 'Lo encuentras inmóvil, sin respuesta.', 'No reacciona cuando le hablas ni cuando lo tocas.'],
+                    ROJO_FR: ['Te mira con angustia y apenas puede hablar.', 'Está sentado, inclinado hacia delante, respirando con esfuerzo.', 'Habla con frases muy cortas entre respiraciones.', 'Se lleva la mano al pecho al respirar.'],
+                    ROJO_PERF: ['Está tumbado, muy quieto, con la piel cubierta de sudor.', 'Te contesta con voz débil.', 'Hay sangre en el suelo a su alrededor.', 'Está consciente pero cada vez más apagado.'],
+                    ROJO_MENTAL: ['Abre los ojos cuando le hablas, pero no responde a lo que le pides.', 'Se mueve inquieto y no sigue tus indicaciones.', 'Murmura palabras sin relación con tus preguntas.', 'Te mira, pero no aprieta tu mano cuando se lo pides.']
+                };
+            }
+
+            // Banco de presentaciones por rama del algoritmo START de adultos
+            static get bank() {
+                const R = CaseFactory.rnd;
+                const frNormal = () => R(12, 28);
+                return {
+                    VERDE: {
+                        quota: 2, correct: 'VERDE',
+                        texts: ['Herida inciso-contusa en el antebrazo', 'Contusión en la cara', 'Esguince de tobillo, cojea', 'Abrasiones en ambas manos', 'Crisis de ansiedad, sin lesiones visibles', 'Corte superficial en la frente', 'Dolor en el hombro tras la caída', 'fuego|Quemadura leve en la mano', 'Sangrado nasal ya controlado', 'Dolor cervical leve, se levanta solo', 'Pequeñas heridas por cristales', 'Dolor en la muñeca, la sujeta con la otra mano', 'Mareo leve, se acerca caminando al punto de reunión', 'Contusión en la rodilla', 'Hematoma en el brazo', 'agua|Empapado y con frío, salió por la rampa', 'fuego|Tos por el humo, sale andando del edificio'],
+                        vitals: () => ({ camina: true }),
+                        logic: () => '1. ¿Camina? SÍ → VERDE',
+                        expl: () => 'Toda víctima que camina por sí misma se clasifica VERDE (demorable). En START no se valoran más parámetros en este punto: se la dirige al área de víctimas leves.'
+                    },
+                    AMARILLO: {
+                        quota: 3, correct: 'AMARILLO',
+                        texts: ['No puede mover las piernas', 'Fractura abierta de tibia', 'Dolor intenso en la cadera', 'fuego|Quemaduras en ambas piernas', 'Deformidad en el fémur', 'Atrapado por una pierna, ya liberado', 'Dolor lumbar intenso, no puede incorporarse', 'Luxación de rodilla', 'Herida profunda en el gemelo con sangrado controlado', 'Fractura de pelvis sospechada, consciente', 'Pie aplastado', 'Dolor torácico al moverse, respira bien', 'Embarazada de 30 semanas con dolor abdominal', 'Amputación de dedos de la mano, sangrado controlado', 'fuego|Quemadura en el tronco, consciente y orientado', 'Fractura de ambos tobillos'],
+                        vitals: () => ({ camina: false, respira: true, fr: frNormal(), pulso_radial: 'Presente', relleno: '≤ 2 s', obedece: true }),
+                        logic: () => '1. ¿Camina? NO\n2. ¿Respira? SÍ, FR ≤ 30\n3. Perfusión correcta\n4. ¿Obedece órdenes? SÍ → AMARILLO',
+                        expl: () => 'No camina, pero respira con FR ≤ 30, tiene buena perfusión y obedece órdenes sencillas: se clasifica AMARILLO (urgente, puede esperar).'
+                    },
+                    NEGRO: {
+                        quota: 1, correct: 'NEGRO',
+                        texts: ['Inmóvil tras la explosión', 'Atrapado bajo los escombros', 'Proyectado tras el impacto', 'vehiculo|Encontrado en el interior del vehículo', 'vehiculo|Inmóvil en la calzada', 'agua|Rescatado del agua, sin movimiento', 'Tumbado junto a la entrada, sin respuesta', 'Aplastado por una estructura', 'fuego|Inmóvil en la zona del incendio', 'tren|Sin respuesta en el suelo del andén'],
+                        vitals: () => ({ camina: false, respira: false, apertura: 'No respira' }),
+                        logic: () => '1. ¿Camina? NO\n2. ¿Respira? NO\n3. Tras abrir la vía aérea: NO respira → NEGRO',
+                        expl: () => 'Si no respira ni siquiera tras abrir la vía aérea, se clasifica NEGRO (fallecida o no recuperable) y se pasa a la siguiente víctima.'
+                    },
+                    ROJO_VIA: {
+                        quota: 1, correct: 'ROJO',
+                        texts: ['Inconsciente en el suelo', 'Tumbado boca arriba, sin movimiento', 'Inconsciente tras el golpe en la cabeza', 'Sin respuesta, con ronquido', 'vehiculo|Inconsciente junto al vehículo', 'Inconsciente con restos de vómito en la boca', 'Encontrado boca abajo, sin respuesta', 'fuego|Inconsciente tras la inhalación de humo', 'Sin respuesta, cara contra el suelo', 'Inconsciente bajo una mesa'],
+                        vitals: () => ({ camina: false, respira: false, apertura: 'Respira' }),
+                        logic: () => '1. ¿Camina? NO\n2. ¿Respira? NO\n3. Tras abrir la vía aérea: SÍ respira → ROJO',
+                        expl: () => 'Empieza a respirar al abrir la vía aérea: se clasifica ROJO (inmediata) y se deja en una posición que mantenga la vía aérea abierta.'
+                    },
+                    ROJO_FR: {
+                        quota: 1, correct: 'ROJO',
+                        texts: ['Disnea intensa', 'Traumatismo torácico', 'Respiración superficial y rápida', 'fuego|Quemaduras faciales y voz ronca', 'vehiculo|Golpe contra el volante', 'Herida en el costado, respira con dificultad', 'fuego|Ahogo tras la inhalación de humo', 'Aplastamiento torácico', 'Respira muy deprisa, sudoroso', 'Dolor torácico con respiración rápida'],
+                        vitals: () => ({ camina: false, respira: true, fr: R(31, 44) }),
+                        logic: v => `1. ¿Camina? NO\n2. ¿Respira? SÍ\n3. FR ${v.fr} rpm (> 30) → ROJO`,
+                        expl: v => `Una frecuencia respiratoria superior a 30 rpm (${v.fr}) clasifica como ROJO, sin valorar más parámetros.`
+                    },
+                    ROJO_PERF: {
+                        quota: 1, correct: 'ROJO',
+                        texts: ['Palidez y sudoración', 'Hemorragia en el muslo', 'Piel fría y húmeda', 'Herida abdominal', 'Amputación traumática de la pierna', 'Sangrado abundante por el brazo', 'Fractura de pelvis, muy pálido', 'Herida en la ingle con sangrado', 'Atrapamiento prolongado de ambas piernas', 'Herida en el cuello con sangrado', 'Muy pálido y frío tras el accidente', 'Herida penetrante en el costado'],
+                        vitals: () => {
+                            const sinPulso = Math.random() < 0.5;
+                            return { camina: false, respira: true, fr: frNormal(), pulso_radial: sinPulso ? 'Ausente' : 'Presente', relleno: '> 2 s' };
+                        },
+                        logic: v => `1. ¿Camina? NO\n2. ¿Respira? SÍ, FR ≤ 30\n3. ${v.pulso_radial === 'Ausente' ? 'Pulso radial AUSENTE' : 'Relleno capilar > 2 s'} → ROJO`,
+                        expl: () => 'Con FR ≤ 30 se valora la perfusión: pulso radial ausente o relleno capilar de más de 2 segundos clasifican como ROJO. Si hay hemorragia externa, contrólala.'
+                    },
+                    ROJO_MENTAL: {
+                        quota: 1, correct: 'ROJO',
+                        texts: ['Golpe en la cabeza', 'Desorientado tras el impacto', 'Responde con palabras sin sentido', 'Agitado, no colabora', 'Abre los ojos al dolor, no habla', 'Herida en el cuero cabelludo, confuso', 'Somnoliento, no aprieta la mano al pedírselo', 'Mirada perdida, no responde a preguntas', 'Convulsión hace unos minutos', 'fuego|Intoxicación por humo, muy confuso', 'Habla, pero no sigue ninguna orden', 'Traumatismo craneal, se queja sin sentido'],
+                        vitals: () => ({ camina: false, respira: true, fr: frNormal(), pulso_radial: 'Presente', relleno: '≤ 2 s', obedece: false }),
+                        logic: () => '1. ¿Camina? NO\n2. ¿Respira? SÍ, FR ≤ 30\n3. Perfusión correcta\n4. ¿Obedece órdenes sencillas? NO → ROJO',
+                        expl: () => 'Respiración y perfusión adecuadas, pero no obedece órdenes sencillas: se clasifica ROJO.'
+                    }
+                };
+            }
+
+            // Genera una partida de 10 casos repartidos entre todas las ramas, sin repetir presentaciones
+            // y evitando las vistas en partidas anteriores de la misma sesión.
+            static generateGame(seen) {
+                const R = CaseFactory.rnd, bank = CaseFactory.bank, game = [], narr = CaseFactory.narratives;
+                const inc = CaseFactory.incidents[R(0, CaseFactory.incidents.length - 1)], incident = inc.name;
+                const fits = t => !t.includes('|') || inc.tags.includes(t.split('|')[0]);
+                const label = t => t.includes('|') ? t.split('|')[1] : t;
+                for (const [key, cat] of Object.entries(bank)) {
+                    const valid = cat.texts.map((t, idx) => idx).filter(idx => fits(cat.texts[idx]));
+                    let unused = valid.filter(idx => !seen.has(`${key}-${idx}`));
+                    if (unused.length < cat.quota) {
+                        valid.forEach(idx => seen.delete(`${key}-${idx}`));
+                        unused = valid.slice();
+                    }
+                    CaseFactory.shuffle(unused).slice(0, cat.quota).forEach(idx => {
+                        seen.add(`${key}-${idx}`);
+                        const v = cat.vitals();
+                        game.push({
+                            id: `START-${key}-${idx + 1}`, method: 'START',
+                            demographics: `${['Hombre', 'Mujer'][R(0, 1)]}, ${R(18, 85)} años. ${label(cat.texts[idx])}.`,
+                            narrative: narr[key][R(0, narr[key].length - 1)], incident,
+                            vitals: v, correct: cat.correct, logic: cat.logic(v), explanation: cat.expl(v)
+                        });
+                    });
+                }
+                return CaseFactory.shuffle(game);
+            }
+
+            static totalPresentations() {
+                return Object.values(CaseFactory.bank).reduce((acc, c) => acc + c.texts.length, 0);
             }
         }
 
@@ -853,19 +921,9 @@
 
                 app.state.username = usernameInput.value || 'Anonimo';
                 app.state.method = 'START';
-                // Creating robust lists
-                const allCases = CaseFactory.generateAll();
-                let pool = [];
-
                 if (method === 'PRACTICE') app.state.method = 'START · PRÁCTICA';
-                pool = allCases.START;
-
-                // Mezcla imparcial (Fisher-Yates) y 10 casos
-                for (let k = pool.length - 1; k > 0; k--) {
-                    const m = Math.floor(Math.random() * (k + 1));
-                    [pool[k], pool[m]] = [pool[m], pool[k]];
-                }
-                app.state.cases = pool.slice(0, 10);
+                if (!app.state.seen) app.state.seen = new Set();
+                app.state.cases = CaseFactory.generateGame(app.state.seen);
                 app.state.currentIndex = 0;
                 app.state.score = 0;
                 app.state.lives = 3;
@@ -897,7 +955,8 @@
 
                 // Render Case
                 document.getElementById('patient-demographics').innerText = currentCase.demographics;
-                document.getElementById('patient-condition').innerText = 'Valora siguiendo el algoritmo START';
+                document.getElementById('patient-condition').innerText = currentCase.narrative;
+                document.getElementById('case-incident').innerText = `ESCENARIO: ${currentCase.incident}`;
                 const vDiv = document.getElementById('vital-signs');
                 vDiv.innerHTML = '';
 
